@@ -1,3 +1,6 @@
+import { keepEventLoopAlive } from '../../helpers/loop-keeper.mjs';
+keepEventLoopAlive();
+
 import { loadDeferredImages } from '../../helpers/deferred-images.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -167,39 +170,41 @@ test('English Feishu status responses contain no bridge-level Chinese fallbacks'
   }
 });
 
-test('text new-session waits until the active turn is finished before clearing the binding', async () => {
-  const fixture = stateFixture([['p2p:ou_owner', 'session-active']]);
-  const started = deferred();
-  const release = deferred();
-  const sent = [];
-  const { harness } = activeTurnHarness();
-  harness.ask = async () => {
-    started.resolve();
-    await release.promise;
-    return 'task finished';
-  };
-  const bridge = new FeishuHarnessBridge({
-    client: textClient(async (outgoing) => sent.push(outgoing.text)),
-    channel: {},
-    harness,
-    state: fixture.state,
-    status: bridgeStatus(),
-    allowedSenderOpenIds: new Set(['ou_owner']),
+for (const command of ['/new', '/new 桌面兼容测试', '/NEW multiline\ntitle']) {
+  test(`${JSON.stringify(command)} refuses an active turn and resets an idle conversation`, async () => {
+    const fixture = stateFixture([['p2p:ou_owner', 'session-active']]);
+    const started = deferred();
+    const release = deferred();
+    const sent = [];
+    const { harness } = activeTurnHarness();
+    harness.ask = async () => {
+      started.resolve();
+      await release.promise;
+      return 'task finished';
+    };
+    const bridge = new FeishuHarnessBridge({
+      client: textClient(async (outgoing) => sent.push(outgoing.text)),
+      channel: {},
+      harness,
+      state: fixture.state,
+      status: bridgeStatus(),
+      allowedSenderOpenIds: new Set(['ou_owner']),
+    });
+
+    const turn = bridge.accept(event('new-active-turn', 'run a task', {
+      senderOpenId: 'ou_owner',
+    }));
+    await started.promise;
+    await bridge.accept(event('new-while-active', command, { senderOpenId: 'ou_owner' }));
+    assert.equal(fixture.sessions.get('p2p:ou_owner'), 'session-active');
+    assert.match(sent.at(-1), /当前任务仍在运行/);
+
+    release.resolve();
+    await turn;
+    await bridge.accept(event('new-after-active', command, { senderOpenId: 'ou_owner' }));
+    assert.equal(fixture.sessions.has('p2p:ou_owner'), false);
   });
-
-  const turn = bridge.accept(event('new-active-turn', 'run a task', {
-    senderOpenId: 'ou_owner',
-  }));
-  await started.promise;
-  await bridge.accept(event('new-while-active', '/new', { senderOpenId: 'ou_owner' }));
-  assert.equal(fixture.sessions.get('p2p:ou_owner'), 'session-active');
-  assert.match(sent.at(-1), /当前任务仍在运行/);
-
-  release.resolve();
-  await turn;
-  await bridge.accept(event('new-after-active', '/new', { senderOpenId: 'ou_owner' }));
-  assert.equal(fixture.sessions.has('p2p:ou_owner'), false);
-});
+}
 
 async function committedArtifact(t, fileName, content, suffix = '') {
   const workspace = await mkdtemp(join(tmpdir(), `dsh-im-feishu-artifact-${suffix}`));
@@ -10253,6 +10258,42 @@ test('step push live_cot mode uses Feishu native process and sends the final ans
   ]);
   assert.deepEqual(sent, ['FINAL_MARKER_9f3a 过程候选']);
   assert.ok(!sent.at(-1).includes('PROCESS_MARKER_9f3a'));
+});
+
+test('step push live_cot mode does not leak the injection step as a standalone message', async () => {
+  const fixture = stateFixture();
+  const sent = [];
+  const channel = {
+    ...stepPushChannel(),
+    createCot: async () => ({ cotId: 'cot-live', messageId: 'om-cot-live' }),
+    writeCotEvents: async () => {},
+  };
+  const bridge = new FeishuHarnessBridge({
+    client: stepPushTextClient((text) => sent.push(text)),
+    channel,
+    harness: stepPushHarness(async (_sessionId, content, options) => {
+      assert.ok(
+        Array.isArray(content),
+        'the reply reference must reach the harness as rich prompt content',
+      );
+      await options.onUpdate({ type: 'turn-start', turn: 1 });
+      return '引用回答。';
+    }),
+    state: fixture.state,
+    status: bridgeStatus(),
+    allowedSenderOpenIds: new Set(['ou_user']),
+    stepPush: true,
+    stepPushMode: 'live_cot',
+  });
+
+  await bridge.accept(event('om_live_cot_reply', '基于引用回答', { parent_id: 'om_quoted' }));
+  await bridge.waitForIdle();
+
+  assert.deepEqual(
+    sent,
+    ['引用回答。'],
+    'the native live process carries the turn; the injection note must not post on its own',
+  );
 });
 
 test('step push live_cot mode keeps a topic turn inside the topic with the process card', async () => {

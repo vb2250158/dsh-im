@@ -200,6 +200,34 @@ npx -y github:xmanrui/dsh-im install
 
 A GitHub-source installation fetches and builds a Git dependency directly. With pnpm 10 or newer, the profile may first need an `allowBuilds` entry in `pnpm-workspace.yaml`. Most users should prefer the stable npm release.
 
+> **On a “different pnpm major” error** (the one suggesting `run the pnpm major that built this node_modules`, or a localized note that this profile's `node_modules` was built by another pnpm major): the profile's `node_modules` was created by a different pnpm major (say 10.x) than the one performing this install (say 11.x). How pnpm treats cross-major `node_modules` varies by version (12.17 and newer refuse outright with `ERR_PNPM_MODULES_BREAKING_CHANGE`), and every version appends its own directory under any `storeDir`, so overriding `storeDir` cannot fix it and the automatic rollback fails the same way once an install goes wrong. Pick one remedy and retry:
+>
+> 1. **Rebuild from scratch (recommended; the only option for plugin-market UI installs)**: quit DSH, delete the profile's `node_modules`, and install again. Previously installed plugins are restored from the profile's `package.json`; every package is downloaded once more:
+>
+>    ```sh
+>    # macOS / Linux (adjust the profile name)
+>    rm -rf ~/.dsh/profiles/web/node_modules
+>    ```
+>
+>    ```powershell
+>    # Windows PowerShell
+>    Remove-Item -Recurse -Force "$env:USERPROFILE\.dsh\profiles\web\node_modules"   # adjust the profile name
+>    ```
+>
+> 2. **Run the CLI install with the pnpm major that built this `node_modules`**: put that pnpm first on `PATH` (on macOS with Homebrew it lives in `/opt/homebrew/bin`):
+>
+>    ```sh
+>    # macOS / Linux
+>    PATH="/opt/homebrew/bin:$PATH" dsh plugin --profile web add --save-exact github:xmanrui/dsh-im
+>    ```
+>
+>    ```powershell
+>    # Windows PowerShell
+>    $env:PATH = "<folder containing pnpm 10.x>;$env:PATH"; dsh plugin --profile web add --save-exact github:xmanrui/dsh-im
+>    ```
+>
+> `npx -y github:xmanrui/dsh-im install` detects this mismatch before invoking pnpm (including the JSON-format `.modules.yaml` pnpm 12 writes) and prints the same guidance.
+
 After installation, follow the built-in instructions on each channel page to scan a QR code or enter credentials. Secrets and Tokens are sent only to the local Harness Host and stored through its protected credential provider; status responses and bot lists never return them.
 
 If this machine must use a forward proxy to reach Feishu, set `HTTPS_PROXY` to a full HTTP proxy URL before starting `dsh web` (for example, `http://proxy:8080`; lowercase `https_proxy` is also supported, with `HTTP_PROXY` accepted as a fallback), then restart the Host after changing it. Feishu registration and credential verification reuse the SDK's proxy-aware HTTP client, while the message WebSocket explicitly uses that proxy; the WebSocket path does not currently read `ALL_PROXY` or `NO_PROXY`.
@@ -316,7 +344,7 @@ A binding change is announced synchronously, so a subscriber keeps its own sessi
 | `/help` | Show the commands and usage supported by the bot. |
 | `/menu`, `/m` | Open the Feishu, DingTalk or Enterprise WeChat interactive menu. DingTalk arranges session, workspace, preset and model dropdowns in two columns; selections apply immediately and update the same card. WeCom requires Apply after selecting; open its menu explicitly with `/m` or `/menu`. Entering a direct chat does not open it automatically. Action buttons return their result without sending the menu again. Menus include new session, stop, compact, clear context, status and help buttons. |
 | QQ `/menu`, `/m` | Open a button and numbered menu for session selection, workspace, mode/preset, model, new session, session list, stop, compact, steering, archived-session visibility, status and help. Lists support pagination; reply with a number when buttons are unavailable. Menus are scoped to the chat and actor and expire after 15 minutes or restart. Ordinary messages exit number selection; questions, approvals and batch input retain priority. |
-| `/new` | Unbind the current chat so its next ordinary message starts a new Harness Session. |
+| `/new [title]` | Start a new Harness Session with an optional title. Feishu rejects switches during an active task and creates the Session immediately when idle. Chats bound to DS Bot must be unbound before switching Sessions. |
 | `/status` | Check the connection between the current bot and DeepSeek Harness. |
 | `/version` | Show the version of the running dsh-im plugin. |
 | `/models` | List every currently configured model with a number. |
@@ -569,6 +597,7 @@ The initial list is based on user accounts in [GitHub Contributors](https://gith
     </tr>
     <tr>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/zaakirio" title="zaakirio"><img src="https://avatars.githubusercontent.com/u/90780598?s=80" width="80" alt="zaakir"/><br /><sub><b>zaakir</b></sub></a><br /><a href="https://github.com/xmanrui/dsh-im/commit/dcd7cd64d80bd246e5e85912a7ee62a2d4572c05" title="Code">💻</a> <a href="https://github.com/xmanrui/dsh-im/commit/dcd7cd64d80bd246e5e85912a7ee62a2d4572c05" title="Documentation">📖</a> <a href="https://github.com/xmanrui/dsh-im/commit/dcd7cd64d80bd246e5e85912a7ee62a2d4572c05" title="Tests">⚠️</a> <a href="https://github.com/xmanrui/dsh-im/commit/dcd7cd64d80bd246e5e85912a7ee62a2d4572c05" title="Translation">🌍</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/starskyzheng" title="starskyzheng"><img src="https://avatars.githubusercontent.com/u/12579814?s=80" width="80" alt="starskyzheng"/><br /><sub><b>starskyzheng</b></sub></a><br /><a href="https://github.com/xmanrui/dsh-im/pull/534" title="Code">💻</a> <a href="https://github.com/xmanrui/dsh-im/pull/534" title="Tests">⚠️</a></td>
     </tr>
   </tbody>
 </table>

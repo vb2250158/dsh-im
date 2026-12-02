@@ -205,6 +205,34 @@ npx -y github:xmanrui/dsh-im install
 
 GitHub 源安装会直接拉取并构建 Git 依赖；pnpm 10 及以上版本可能要求先在 profile 的 `pnpm-workspace.yaml` 中允许该依赖执行构建脚本。普通用户建议优先使用 npm 稳定版。
 
+> **遇到 “pnpm 大版本不同” 报错**（提示 `run the pnpm major that built this node_modules`，或中文提示 node_modules 由另一个大版本的 pnpm 建成）：说明 profile 的 `node_modules` 由另一个 pnpm 大版本（如 10.x）建成，而本次安装运行的是另一个大版本（如 11.x）。pnpm 跨大版本复用 `node_modules` 的行为随版本而异（12.17 起会以 `ERR_PNPM_MODULES_BREAKING_CHANGE` 直接拒绝执行），且各版本会在任何 `storeDir` 下再拼自己的版本目录，因此调整 `storeDir` 无法绕过，执行一旦失败，失败后的自动回滚也会以同样方式失败。任选其一处理后重试：
+>
+> 1. **清空重建（推荐；插件市场的 UI 安装只能走这条）**：退出 DSH，删除 profile 的 `node_modules` 后重新安装。已装插件会按 profile 的 `package.json` 自动恢复，包会重新下载一次：
+>
+>    ```sh
+>    # macOS / Linux（profile 名称按实际调整）
+>    rm -rf ~/.dsh/profiles/web/node_modules
+>    ```
+>
+>    ```powershell
+>    # Windows PowerShell
+>    Remove-Item -Recurse -Force "$env:USERPROFILE\.dsh\profiles\web\node_modules"   # profile 名称按实际调整
+>    ```
+>
+> 2. **改用建这份 `node_modules` 的 pnpm 大版本执行命令行安装**：把该版本的 pnpm 提到 `PATH` 最前（macOS Homebrew 安装的 pnpm 位于 `/opt/homebrew/bin`）：
+>
+>    ```sh
+>    # macOS / Linux
+>    PATH="/opt/homebrew/bin:$PATH" dsh plugin --profile web add --save-exact github:xmanrui/dsh-im
+>    ```
+>
+>    ```powershell
+>    # Windows PowerShell
+>    $env:PATH = "<pnpm 10.x 所在目录>;$env:PATH"; dsh plugin --profile web add --save-exact github:xmanrui/dsh-im
+>    ```
+>
+> `npx -y github:xmanrui/dsh-im install` 会在调用 pnpm 前检测这类不匹配（兼容 pnpm 12 写入的 JSON 格式 `.modules.yaml`），并给出与上面相同的提示。
+
 安装后，在对应渠道页面按照内置引导完成扫码或凭据配置。所有 Secret 和 Token 只提交给本机 Harness Host，并写入受保护的凭据存储；状态接口和机器人列表不会回传这些凭据。
 
 如果本机必须通过正向代理访问飞书，请在启动 `dsh web` 前把 `HTTPS_PROXY` 设置为包含协议的 HTTP 代理 URL（例如 `http://proxy:8080`；也支持小写 `https_proxy`，并兼容使用 `HTTP_PROXY` 作为回退），修改后重启 Host。飞书注册和凭据验证会复用 SDK 的代理感知 HTTP 客户端，消息长连接会显式通过这个代理建立 WebSocket；长连接目前不读取 `ALL_PROXY` 或 `NO_PROXY`。
@@ -332,7 +360,7 @@ const info = dshIm.describeConversationSync(sessionId);
 | `/help` | 显示机器人支持的命令和用法。 |
 | `/menu`、`/m` | 飞书、钉钉和企业微信打开交互菜单。钉钉的会话、工作区、预设和模型按两列排列，选择后立即生效，并在原卡片更新结果。企微下拉选择后点击应用；菜单仅通过 `/m` 或 `/menu` 手动打开，进入单聊时不自动展示，按钮执行后仅反馈结果，不自动补发菜单。菜单还提供新会话、停止、压缩、清空上下文、状态与帮助等按钮。 |
 | QQ `/menu`、`/m` | 打开按钮与数字菜单：会话选择、工作区、模式／预设、模型、新会话、会话列表、停止、压缩、补充指令、归档显示切换、状态和帮助。列表支持分页；按钮不可用时回复数字选择。菜单按聊天和操作者隔离，15 分钟或重启后失效；普通消息退出数字选择，审批、提问和批量输入保留原有优先级。 |
-| `/new` | 解除当前聊天的会话绑定，让下一条普通消息开启全新 Harness 会话。 |
+| `/new [标题]` | 开启全新 Harness 会话，可指定标题；飞书在当前任务运行中拒绝切换，空闲时立即创建。已绑定 DS Bot 的聊天需先解除绑定才能切换会话。 |
 | `/status` | 检查当前机器人与 DeepSeek Harness 的连接状态。 |
 | `/version` | 查看当前运行的 dsh-im 插件版本。 |
 | `/models` | 按序号列出当前配置的全部可用模型。 |
@@ -586,6 +614,7 @@ dsh web --trusted-host dsh.example.com
     </tr>
     <tr>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/zaakirio" title="zaakirio"><img src="https://avatars.githubusercontent.com/u/90780598?s=80" width="80" alt="zaakir"/><br /><sub><b>zaakir</b></sub></a><br /><a href="https://github.com/xmanrui/dsh-im/commit/dcd7cd64d80bd246e5e85912a7ee62a2d4572c05" title="Code">💻</a> <a href="https://github.com/xmanrui/dsh-im/commit/dcd7cd64d80bd246e5e85912a7ee62a2d4572c05" title="Documentation">📖</a> <a href="https://github.com/xmanrui/dsh-im/commit/dcd7cd64d80bd246e5e85912a7ee62a2d4572c05" title="Tests">⚠️</a> <a href="https://github.com/xmanrui/dsh-im/commit/dcd7cd64d80bd246e5e85912a7ee62a2d4572c05" title="Translation">🌍</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/starskyzheng" title="starskyzheng"><img src="https://avatars.githubusercontent.com/u/12579814?s=80" width="80" alt="starskyzheng"/><br /><sub><b>starskyzheng</b></sub></a><br /><a href="https://github.com/xmanrui/dsh-im/pull/534" title="Code">💻</a> <a href="https://github.com/xmanrui/dsh-im/pull/534" title="Tests">⚠️</a></td>
     </tr>
   </tbody>
 </table>

@@ -437,6 +437,8 @@ Web 与机器人可同时处理同一审批，先提交的「批准一次」或�
 
 最新版 dsh-im 跟随最新版 DSH，本次支持基线为 DSH `0.2.2-rc.5`（Session 格式 v4）。后续功能和修复不再增加旧版 DSH 的兼容分支，已有其他兼容逻辑暂时保留；旧宿主请使用对应的历史插件版本。`package.json` 只声明当前实际验证的宿主版本，不承诺未经验证的未来版本。升级插件后重启 Host 并刷新设置页，使 Host 和客户端使用同一版插件。
 
+dsh-im `5.11.0` 也已验证兼容 DSH `0.2.3-alpha.3`，并在 `dsh.compatibility.dshReleases` 中登记。验证覆盖 Host 集成、866 项针对性回归测试，以及飞书真实消息到模型回复和流式卡片的两轮对话；其他渠道尚未逐一完成该宿主版本的真实收发验证。支持基线仍为 `0.2.2-rc.5`。
+
 DSH `0.2.2-rc.5` 要求内部网关请求携带调用方 `peer`。所有渠道共用的适配层通过 Host Connection 创建并复用该身份，同时用于普通调用和流式调用，在插件卸载时释放。
 
 适配 0.2.2-rc.5 时需要更新两处与宿主版本绑定的声明：`package.json` 的 `dsh.compatibility`（验证基线）和 `dsh.client.inject`（客户端加载顺序）。客户端槽位服务由 `@deepseek-ai/dsh-client-ui-renderer` 提供，工作区服务由 `@deepseek-ai/dsh-client-ui-workspace` 提供；`@deepseek-ai/dsh-client-runtime` 自 0.1.1-rc.2 后不再发布，`@deepseek-ai/dsh-client-ui-slots` 不是可加载的客户端行，二者都不能写进 `inject`——旧声明在 0.2.2-rc.5 会让客户端行等一个永远不会到达的依赖。`test/package-client-inject.test.mjs` 锁定这份清单，`scripts/verify-package.mjs` 会核对 `dsh.compatibility` 的基线与 `dshReleases` 一致、且 `inject` 不含这两个退役包名。
@@ -450,6 +452,22 @@ node bin/dsh-im.mjs install --source .
 ```
 
 `npm run check` 运行单元测试、构建 Host/Client 产物，并验证发布包不包含凭据或独立渠道设置页注册。
+
+### 只打包指定渠道（精简构建）
+
+默认构建把全部渠道打进同一个 Host bundle。如果一台机器只用一两个渠道，可以用 `DSH_IM_CHANNELS`（逗号分隔）或 `--channels=` 只保留它们：
+
+```sh
+DSH_IM_CHANNELS=feishu npm run build
+npm run build:lite   # 等价于上一条，不依赖 shell 环境变量语法
+```
+
+- 被排除的渠道在构建期替换成空模块：它们的实现和 SDK 不进入 bundle，也不出现在 Host 的渠道列表与设置页里；
+- 未知渠道名直接让构建失败，避免"少打包了却没发现"；
+- 发布包的 `dependencies` 不变，精简构建只减小产物体积；按下发渠道裁剪依赖属于发布方的后续处理；
+- 实测（v5.10.0，`--channels=feishu`）：`lib/index.js` 10.15 MB → 4.32 MB，`lib/client.js` 1.89 MB → 1.48 MB。
+
+正式发布使用 `npm publish`：`prepublishOnly` 会先强制全渠道重建并验证包，忽略 `DSH_IM_CHANNELS`，覆盖之前的精简产物。也可用 `npm run build:full` 手动恢复完整版。自用精简包仍可在精简构建后运行 `npm pack`。
 
 构建后运行 `node scripts/verify-injected-context.mjs /path/to/built/deepseek-harness`，验证发布产物中的上下文钩子能通过真实 DSH v4 JSONL 持久化，覆盖普通消息、来源信息、引导词、引用、组合和多段文本，以及关闭后重新读取、继续写入下一轮。脚本从指定宿主加载组件，使用并清理临时会话目录，无需机器人凭据或模型请求。
 

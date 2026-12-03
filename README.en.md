@@ -420,6 +420,8 @@ Startup configuration validation failures also include `file`, `field`, and `iss
 
 The latest dsh-im follows the latest DSH, with DSH `0.2.2-rc.5` (Session format V4) as this update's supported baseline. New features and fixes do not add compatibility branches for older DSH versions; existing unrelated compatibility code remains in place. Older hosts should use the corresponding historical plugin release. `package.json` declares only the host versions actually verified for this build, without promising support for untested future releases. After upgrading the plugin, restart the Host and refresh the settings page so both sides use the same plugin build.
 
+dsh-im `5.11.0` has also been verified with DSH `0.2.3-alpha.3`, now registered in `dsh.compatibility.dshReleases`. Validation covered Host integration, 866 focused regression tests, and two real Feishu conversation turns through model replies and streaming cards. Other channels have not individually undergone live send/receive validation on this host version. The supported baseline remains `0.2.2-rc.5`.
+
 DSH `0.2.2-rc.5` requires an explicit caller `peer` on internal Gateway requests. The shared adapter creates it through Host Connection, reuses it for unary and streaming calls across all channels, and disposes it when the plugin unloads.
 
 Adapting to 0.2.2-rc.5 touches two host-version-bound declarations: `dsh.compatibility` in `package.json` (the verified baseline) and `dsh.client.inject` (client load order). The slot service now comes from `@deepseek-ai/dsh-client-ui-renderer` and the workspace service from `@deepseek-ai/dsh-client-ui-workspace`; `@deepseek-ai/dsh-client-runtime` stopped shipping after 0.1.1-rc.2 and `@deepseek-ai/dsh-client-ui-slots` is not a loadable client row, so neither belongs in `inject` — naming them on 0.2.2-rc.5 leaves the client row waiting for a dependency that never arrives. `test/package-client-inject.test.mjs` pins the list, and `scripts/verify-package.mjs` checks that the `dsh.compatibility` baseline is one `dshReleases` marks compatible and that `inject` names neither retired package.
@@ -433,6 +435,22 @@ node bin/dsh-im.mjs install --source .
 ```
 
 `npm run check` runs unit tests, builds the Host and Client artifacts, and verifies that the published package contains neither credentials nor standalone channel settings-page registrations.
+
+### Building only the channels you use
+
+The default build packs every channel into one Host bundle. When a host only runs one or two of them, `DSH_IM_CHANNELS` (comma separated) or `--channels=` keeps just those:
+
+```sh
+DSH_IM_CHANNELS=feishu npm run build
+npm run build:lite   # same thing, without shell-specific env syntax
+```
+
+- A dropped channel is replaced by an empty module at build time: its implementation and SDK never enter the bundle, and it is absent from the Host channel list and the settings page;
+- an unknown channel name fails the build instead of shipping a bundle that quietly lacks it;
+- the published `dependencies` are unchanged — this shrinks the artifact only; trimming dependencies per deployment stays a packaging decision;
+- measured on v5.10.0 with `--channels=feishu`: `lib/index.js` 10.15 MB → 4.32 MB, `lib/client.js` 1.89 MB → 1.48 MB.
+
+For an official release, `npm publish` runs `prepublishOnly` to rebuild all channels and verify the package, overriding `DSH_IM_CHANNELS` and any previous lite artifacts. Use `npm run build:full` to restore the full build manually. A custom lite build can still be packaged with `npm pack`.
 
 After building, run `node scripts/verify-injected-context.mjs /path/to/built/deepseek-harness` to exercise the bundled context hook against real DSH V4 JSONL persistence. It covers plain messages, source details, guidance, quoted replies, combined blocks, and multipart text, including reopening the log and appending another turn. The script loads components from the supplied host and cleans up its temporary Session directory; no bot credentials or model requests are needed.
 

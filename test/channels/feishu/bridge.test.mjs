@@ -1862,6 +1862,67 @@ test('command replies in a topic group are threaded to the triggering message', 
   );
 });
 
+test('/new opens the assistant-center menu by default and stays text-only when disabled', async () => {
+  const make = (options, replied, fx) => new FeishuHarnessBridge({
+    client: {
+      im: { v1: { message: {
+        create: async () => ({ code: 0, data: { message_id: `om_created_${replied.length}` } }),
+        reply: async (request) => {
+          replied.push({
+            type: request.data.msg_type,
+            text: request.data.msg_type === 'text'
+              ? JSON.parse(request.data.content).text
+              : null,
+          });
+          return { code: 0, data: { message_id: `om_replied_${replied.length}` } };
+        },
+      } } },
+    },
+    channel: {},
+    harness: {
+      ensureRunning: async () => true,
+      sessionExists: async () => true,
+    },
+    state: fx.state,
+    status: bridgeStatus(),
+    allowedSenderOpenIds: new Set(['ou_user']),
+    ...options,
+  });
+
+  const fx = stateFixture([['p2p:ou_user', 'session-old']]);
+  const replied = [];
+  const bridge = make({}, replied, fx);
+  await bridge.accept(event('new-menu-default', '/new'));
+  await eventually(
+    () => replied.some(({ type }) => type === 'interactive'),
+    'the assistant-center menu was not sent after /new',
+  );
+  assert.ok(
+    replied.some(({ type, text }) => type === 'text' && text?.includes('已开启全新')),
+    'the /new text receipt must still be sent',
+  );
+  assert.equal(fx.sessions.has('p2p:ou_user'), false, 'the session must be unbound');
+
+  bridge.setMenuOnNew(false);
+  const beforeLive = replied.length;
+  await bridge.accept(event('new-menu-live-off', '/new'));
+  await eventually(() => replied.length > beforeLive, 'the /new receipt was not sent');
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  assert.equal(
+    replied.slice(beforeLive).filter(({ type }) => type === 'interactive').length,
+    0,
+    'a live menuOnNew=false must suppress the menu card',
+  );
+
+  const fxOff = stateFixture([['p2p:ou_user', 'session-old']]);
+  const repliedOff = [];
+  const bridgeOff = make({ menuOnNew: false }, repliedOff, fxOff);
+  await bridgeOff.accept(event('new-menu-ctor-off', '/new'));
+  await eventually(() => repliedOff.length > 0, 'the /new receipt was not sent');
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  assert.deepEqual(repliedOff.map(({ type }) => type), ['text']);
+});
+
 test('bind confirmations from card actions are threaded to the card message', async (t) => {
   const created = [];
   const replied = [];
@@ -4590,6 +4651,65 @@ test('Feishu does not repeat finalized card text when cancellation happens befor
   assert.equal(files, 0);
   assert.deepEqual(fallbackTexts, []);
 });
+
+for (const recallConfirmed of [false, true]) {
+  test(`Feishu final write with a lost acknowledgement only falls back after confirmed recall (${recallConfirmed})`, { timeout: 2_000 }, async () => {
+    const fixture = stateFixture([['p2p:ou_user', 'session-card-timeout']]);
+    const status = bridgeStatus();
+    const answer = '这是一条已生成的答案。';
+    const fallbackTexts = [];
+    const writes = [];
+    let askCount = 0;
+    let recallCount = 0;
+    let acknowledge;
+    const client = textClient(async ({ text }) => fallbackTexts.push(text));
+    client.cardkit = { v1: {
+      card: {
+        create: async () => ({ code: 0, data: { card_id: 'card_timeout' } }),
+        settings: async () => ({ code: 0 }),
+      },
+      cardElement: { content: ({ data }) => {
+        writes.push(data.content);
+        // Both preview and final reach Feishu; their replies never reach us on time.
+        if (data.content === answer) return new Promise(resolve => { acknowledge = resolve; });
+        return new Promise(() => {});
+      } },
+    } };
+    client.im.v1.message.reply = async ({ data }) => {
+      if (data.msg_type === 'interactive') return { code: 0, data: { message_id: 'om_card_timeout' } };
+      fallbackTexts.push(JSON.stringify(data));
+      return { code: 0, data: { message_id: 'om_fallback' } };
+    };
+    client.im.v1.message.delete = async () => {
+      recallCount++;
+      return recallConfirmed ? { code: 0 } : { code: 1, msg: 'recall failed' };
+    };
+    const bridge = new FeishuHarnessBridge({
+      client, channel: new VerifiedFeishuChannel({ client, cardOperationTimeoutMs: 20 }),
+      harness: {
+        sessionExists: async () => true,
+        ask: async (_sessionId, _text, options) => {
+          askCount++;
+          await options.onUpdate({ type: 'text', text: '答案预览' });
+          return answer;
+        },
+      },
+      state: fixture.state, status,
+      allowedSenderOpenIds: new Set(['ou_user']),
+      logger: { info() {}, warn() {}, error() {} },
+    });
+
+    await bridge.accept(event('om_card_timeout', '测试超时'));
+    await bridge.waitForIdle();
+    acknowledge({ code: 0 });
+    await Promise.resolve();
+
+    assert.equal(askCount, 1);
+    assert.equal(recallCount, 1);
+    assert.deepEqual(writes, ['答案预览', answer]);
+    assert.equal(fallbackTexts.filter(text => text.includes(answer)).length, Number(recallConfirmed));
+  });
+}
 
 test('Feishu delivers oversized native streams once and retains every card id in the receipt', async () => {
   const fixture = stateFixture([['p2p:ou_user', 'session-long-answer']]);
@@ -10260,6 +10380,72 @@ test('step push live_cot mode uses Feishu native process and sends the final ans
   assert.ok(!sent.at(-1).includes('PROCESS_MARKER_9f3a'));
 });
 
+test('step push live_cot mode keeps consecutive final assistant messages in the answer', async () => {
+  const fixture = stateFixture();
+  const sent = [];
+  const writes = [];
+  let finalAnswerOnly;
+  const channel = {
+    ...stepPushChannel(),
+    createCot: async () => ({ cotId: 'cot-live', messageId: 'om-cot-live' }),
+    writeCotEvents: async (_handle, events) => writes.push(...events),
+    completeCot: async () => {},
+  };
+  const bridge = new FeishuHarnessBridge({
+    client: stepPushTextClient((text) => sent.push(text)),
+    channel,
+    harness: stepPushHarness(async (_sessionId, _text, options) => {
+      finalAnswerOnly = options.finalAnswerOnly;
+      await options.onUpdate({ type: 'turn-start', turn: 5 });
+      await options.onUpdate({
+        type: 'assistant-message',
+        turn: 5,
+        step: 0,
+        text: 'PROCESS_MARKER_e91f checking first',
+      });
+      await options.onUpdate({
+        type: 'tool',
+        turn: 5,
+        name: 'bash',
+        callId: 'call-live',
+        arguments: '{"command":"check"}',
+      });
+      await options.onUpdate({ type: 'tool-result', turn: 5, callId: 'call-live', text: 'ok' });
+      await options.onUpdate({
+        type: 'assistant-message',
+        turn: 5,
+        step: 1,
+        text: 'MAIN_ANSWER_e91f detailed conclusion',
+      });
+      await options.onUpdate({
+        type: 'assistant-message',
+        turn: 5,
+        step: 2,
+        text: 'SUPPLEMENT_e91f extra note',
+      });
+      await options.onUpdate({ type: 'turn-end', turn: 5, reason: { kind: 'completed' } });
+      return 'PROCESS_MARKER_e91f checking first\n\nMAIN_ANSWER_e91f detailed conclusion\n\nSUPPLEMENT_e91f extra note';
+    }),
+    state: fixture.state,
+    status: bridgeStatus(),
+    allowedSenderOpenIds: new Set(['ou_user']),
+    stepPush: true,
+    stepPushMode: 'live_cot',
+  });
+
+  await bridge.accept(event('om_live_cot_final_segments', '执行任务'));
+  await bridge.waitForIdle();
+
+  assert.deepEqual(sent, ['MAIN_ANSWER_e91f detailed conclusion\n\nSUPPLEMENT_e91f extra note']);
+  const cotText = writes
+    .filter(({ event_type }) => event_type === 'TEXT_MESSAGE_CONTENT')
+    .map(({ content }) => JSON.parse(content).delta)
+    .join('\n');
+  assert.match(cotText, /PROCESS_MARKER_e91f/);
+  assert.equal(finalAnswerOnly, true);
+  assert.doesNotMatch(cotText, /MAIN_ANSWER_e91f|SUPPLEMENT_e91f/);
+});
+
 test('step push live_cot mode does not leak the injection step as a standalone message', async () => {
   const fixture = stateFixture();
   const sent = [];
@@ -13812,3 +13998,44 @@ test('step push answer-only mode skips the process card entirely', async () => {
   assert.deepEqual(streamCalls, [], 'no process card is created for an answer-only bot');
   assert.deepEqual(sent, ['ANSWER_CARD_MARKER']);
 });
+
+for (const direct of [true, false]) {
+  test(`Feishu ${direct ? 'direct' : 'quoted'} merged records reach the prompt without executing child commands`, async () => {
+    const fixture = stateFixture([['p2p:ou_user', 'session-merge']]);
+    const lookups = [];
+    const asked = [];
+    const bridge = new FeishuHarnessBridge({
+      client: { im: { v1: { message: {
+        get: async ({ path }) => {
+          lookups.push(path.message_id);
+          return { code: 0, data: { items: [
+            { message_id: 'om_merge', chat_id: 'oc_chat', msg_type: 'merge_forward' },
+            { message_id: 'om_child', upper_message_id: 'om_merge', msg_type: 'text',
+              sender: { id: 'ou_author' }, create_time: '1700000000000',
+              body: { content: JSON.stringify({ text: '/new\n合并记录原文' }) } },
+            { message_id: 'om_image', upper_message_id: 'om_merge', msg_type: 'image',
+              body: { content: JSON.stringify({ image_key: 'img_unread' }) } },
+          ] } };
+        },
+        create: async () => ({ code: 0, data: { message_id: 'om_answer' } }),
+      } } } },
+      channel: {},
+      harness: { sessionExists: async () => true, ask: async (sessionId, content) => {
+        asked.push({ sessionId, content }); return '已读取正文';
+      } },
+      state: fixture.state, status: bridgeStatus(),
+      allowedSenderOpenIds: new Set(['ou_user']),
+    });
+    await bridge.accept(event(direct ? 'om_merge' : 'om_question', direct ? '' : '查一下', direct
+      ? { message_type: 'merge_forward', content: '{}' }
+      : { parent_id: 'om_merge', root_id: 'om_other' }));
+    await bridge.waitForIdle();
+    assert.deepEqual(lookups, ['om_merge']);
+    assert.equal(asked.length, 1);
+    assert.equal(asked[0].sessionId, 'session-merge');
+    assert.match(JSON.stringify(asked[0].content), /合并记录原文/u);
+    assert.match(JSON.stringify(asked[0].content), /ou_author/u);
+    assert.equal(fixture.sessions.get('p2p:ou_user'), 'session-merge');
+    if (!direct) assert.match(JSON.stringify(asked[0].content), /查一下/u);
+  });
+}

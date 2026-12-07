@@ -23,7 +23,17 @@ This file records the notable changes in each dsh-im release. Its format follows
 
 ## [Unreleased]
 
+## [5.12.0] - 2026-12-05
+
 ### Fixed / 修复
+
+- 飞书带标题的 `/new` 可在消息队列外处理。卡片操作超时时可回退到文字投递，后台任务完成后可向聊天发送结果。
+  Feishu handles titled `/new` commands outside the message queue, preserves text fallback when card operations time out, and delivers background job results.
+- WhatsApp 在 Web 版本遭拒时可恢复连接，并过滤控制事件。
+  WhatsApp recovers from Web version rejection and filters control events.
+
+- 微信发送 `.mp4`、`.mov` 或 `.m4v` 产物时优先使用 iLink 原生视频消息（`media_type=2`、`video_item`）。仅在服务明确拒绝原生视频时回退为文件；遇到限流、取消或投递结果不确定时不会立即重发。
+  Weixin sends `.mp4`, `.mov`, and `.m4v` artifacts as native iLink video messages (`media_type=2`, `video_item`). An explicit provider rejection can fall back to a file; rate-limited, canceled, or uncertain deliveries are not retried as files. ([#613](https://github.com/xmanrui/dsh-im/pull/613))
 
 - 目标续跑的轮次在「刚刚由 IM 消息创建/接续」时整轮静默：事件归属原先按 `#isImTurn()` 快照判断，而上一条 IM 回答还在投递、`#imTurnKeys` 尚未清空，Goal driver 已经在同一个 `turn/end` 后开了下一轮，于是这一轮被误判成 IM 回合整个丢弃——不开卡、不推工具、不推结果。现在归属由事件自身决定（`source.kind === "goal"` 才开轮，过程事件按 `turn` 精确匹配），人手回合改为只交还卡片不封卡，并在开卡前等待上一条 IM 回合封卡完成。
   The first continuation round stayed silent when a Goal was created or continued straight out of an IM message: ownership was read from an `#isImTurn()` snapshot while the previous IM answer was still being delivered, so the round the Goal driver had already opened in the same tick was dropped as if it were an IM turn — no card, no tool progress, no result. Ownership now comes from the events themselves (`source.kind === "goal"` opens a round, process events match their `turn`), a human turn hands the card back without sealing it, and a new round waits for the previous IM turn to seal its card first.
@@ -37,6 +47,15 @@ This file records the notable changes in each dsh-im release. Its format follows
   Registered compatibility with DSH `0.2.3-alpha.3`, retained the `0.2.2-rc.5` baseline, and synchronized both READMEs. Evidence comes from dsh-im `5.11.0` Host integration, 866 focused regression tests, and two real Feishu conversation turns; other channels have not individually undergone live send/receive validation on this host version.
 
 ### Added / 新增
+
+- 飞书新增按机器人的「新会话后打开助手中心」开关，默认开启并保持现有行为：发送 `/new` 后仍会在文字回执之后补发「助手中心」卡片。关闭后 `/new` 只回复文字回执，与其他渠道一致；切换立即生效，无需重连。配置存于机器人设置（`menuOnNew`，RPC `bot.menu-on-new.set`）。
+  Feishu gains a per-bot **Open assistant center after a new Session** switch, on by default so `/new` keeps posting the Assistant center card after its text receipt. Turning it off makes `/new` reply with the text receipt only, like the other channels; the change applies immediately without reconnecting. The setting lives in bot configuration (`menuOnNew`, RPC `bot.menu-on-new.set`).
+
+- 飞书可读取合并转发记录，并在引用后续提问时带上相关上下文。Discord 将 Markdown 表格显示为对齐的代码块。
+  Feishu reads merged-forward records and includes them as context in quoted follow-ups. Discord renders Markdown tables as aligned code blocks.
+
+- 微信新增 `bot.session-binding.get` 和 `bot.session-binding.set` 管理 RPC，用于读取和切换私聊的 Session 绑定。写入复用现有会话绑定流程，仅限当前微信账号所有者的单聊及其当前工作区；归档会话、过期绑定和已绑定 DS Bot 的对话不能用此接口切换。
+  Weixin adds management RPCs `bot.session-binding.get` and `bot.session-binding.set` to read and switch private-chat Session bindings. Writes reuse the existing binding flow and are limited to the account owner’s private chat and its current workspace; archived Sessions, stale bindings, and DS Bot-managed conversations cannot be switched through this endpoint. ([#561](https://github.com/xmanrui/dsh-im/pull/561))
 
 - 新增构建期渠道选择：`DSH_IM_CHANNELS`（逗号分隔）或 `--channels=` 只把指定渠道打进 Host／Client 产物，其余渠道在构建期替换为空模块、不进入渠道列表与设置页；`npm run build:lite` 等价于只保留飞书。未设置时行为与体积不变。实测 `--channels=feishu`：Host 10.15 MB → 4.32 MB，Client 1.89 MB → 1.48 MB。
   Added build-time channel selection: `DSH_IM_CHANNELS` (comma separated) or `--channels=` bundles only the named channels, replacing the rest with empty modules so they disappear from the channel list and the settings page; `npm run build:lite` keeps Feishu only. Unset keeps today's behavior and size. Measured with `--channels=feishu`: Host 10.15 MB → 4.32 MB, Client 1.89 MB → 1.48 MB.

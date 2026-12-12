@@ -17,7 +17,7 @@ const fromHarness = createRequire(resolve(harnessRoot, 'packages/session/session
 const load = (name) => import(pathToFileURL(fromHarness.resolve(name)).href);
 const { Context } = await load('@deepseek-ai/cordis');
 const { SESSION_FORMAT_VERSION } = await load('@deepseek-ai/dsh-session');
-const { default: JsonlSessionPersistence } = await load('@deepseek-ai/dsh-session-persistence-jsonl');
+const jsonlBackend = await load('@deepseek-ai/dsh-session-persistence-jsonl');
 assert.equal(SESSION_FORMAT_VERSION, 4, 'This regression verifies Session format V4.');
 
 const directory = await mkdtemp(join(tmpdir(), 'dsh-im-context-'));
@@ -61,7 +61,7 @@ const cases = [
 ];
 
 try {
-  await ctx.plugin(JsonlSessionPersistence, { root: directory, compression: 'none' });
+  await ctx.plugin(jsonlBackend.apply ? jsonlBackend : jsonlBackend.default, { root: directory, compression: 'none' });
   for (const [name, value] of Object.entries({
     connection: {}, credentials: {}, typertGateway: { stream() {} },
     sessionController: {}, workspaceController: {},

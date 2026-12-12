@@ -3,6 +3,7 @@ import { constants as fsConstants } from 'node:fs';
 import { copyFile, lstat, mkdir, mkdtemp, open, realpath, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, extname, isAbsolute, join, resolve } from 'node:path';
+import { detectedImageMediaType } from '../image-prompt.mjs';
 
 export const OUTBOUND_ARTIFACT_TOOL = 'dsh_im_return_file';
 const HOST_PRESENT_TOOL = 'present';
@@ -32,6 +33,18 @@ const MIME_BY_EXTENSION = new Map([
   ['.xml', 'application/xml'],
   ['.zip', 'application/zip'],
 ]);
+
+// Extension to append when magic-byte sniffing identifies an image whose
+// file name carries no (known) extension, e.g. a generated image named
+// `original`. Mirrors the inbound `imageStorageName` mapping.
+const IMAGE_EXTENSION_BY_MEDIA_TYPE = new Map([
+  ['image/png', '.png'],
+  ['image/jpeg', '.jpg'],
+  ['image/gif', '.gif'],
+  ['image/webp', '.webp'],
+]);
+
+const IMAGE_SNIFF_BYTES = 12;
 
 const artifactStorage = new WeakMap();
 const materializedArtifactSources = new WeakMap();
@@ -93,6 +106,38 @@ function safeFileName(value) {
 
 function mediaTypeFor(name) {
   return MIME_BY_EXTENSION.get(extname(name).toLowerCase()) ?? 'application/octet-stream';
+}
+
+/** Sniff the first bytes of a snapshot for a known image format. Never fails the snapshot. */
+async function sniffImageMediaType(storagePath, signal) {
+  let handle;
+  try {
+    handle = await open(storagePath, fsConstants.O_RDONLY);
+    const head = Buffer.allocUnsafe(IMAGE_SNIFF_BYTES);
+    const { bytesRead } = await handle.read(head, 0, IMAGE_SNIFF_BYTES, 0);
+    signal?.throwIfAborted();
+    return detectedImageMediaType(head.subarray(0, bytesRead));
+  } catch (error) {
+    if (signal?.aborted) throw signal.reason ?? error;
+    return null;
+  } finally {
+    await handle?.close().catch(() => undefined);
+  }
+}
+
+/**
+ * Restore the image extension for an extensionless generated file (e.g.
+ * `original` holding PNG bytes): without it the file is typed
+ * `application/octet-stream` and Discord delivers a bare file with no
+ * preview. Names that already carry a known extension are untouched.
+ */
+async function completeFileName(name, storagePath, signal) {
+  const fileName = safeFileName(name);
+  if (mediaTypeFor(fileName) !== 'application/octet-stream') return fileName;
+  const detected = await sniffImageMediaType(storagePath, signal);
+  const extension = detected ? IMAGE_EXTENSION_BY_MEDIA_TYPE.get(detected) : undefined;
+  if (!extension) return fileName;
+  return `${[...fileName].slice(0, 255 - extension.length).join('')}${extension}`;
 }
 
 function sha256(bytes) {
@@ -219,7 +264,7 @@ async function snapshotFile(workspace, requestedPath, signal) {
     if (!snapshot.isFile() || !Number.isSafeInteger(size) || size < 0) {
       throw artifactError('artifact-unavailable', 'The file could not be prepared for delivery.');
     }
-    const fileName = safeFileName(basename(candidate));
+    const fileName = await completeFileName(basename(candidate), storagePath, signal);
     return Object.freeze({
       fileName,
       mediaType: mediaTypeFor(fileName),
@@ -743,11 +788,19 @@ export const outboundArtifactRegistry = new OutboundArtifactRegistry();
 export function createOutboundArtifactTool({ registry = outboundArtifactRegistry } = {}) {
   const staged = new WeakMap();
   const pendingByParent = new Map();
+  // A nested call carries the parent's token directly, but PTC dispatches one
+  // with `parent: { token, environment }` (the token travels with the target so
+  // the child inherits the parent's host and directory). Correlate on the token
+  // either way: onResult() looks the slot up by the parent's `exec.token`.
+  const parentTokenOf = (parent) => (
+    parent !== null && typeof parent === 'object' && 'token' in parent ? parent.token : parent
+  );
   const appendPending = (parent, artifact) => {
-    let pending = pendingByParent.get(parent);
+    const key = parentTokenOf(parent);
+    let pending = pendingByParent.get(key);
     if (!pending) {
       pending = { artifacts: [] };
-      pendingByParent.set(parent, pending);
+      pendingByParent.set(key, pending);
     }
     pending.artifacts.push(artifact);
   };

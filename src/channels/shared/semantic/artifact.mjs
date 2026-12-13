@@ -4,6 +4,7 @@ import { copyFile, lstat, mkdir, mkdtemp, open, realpath, unlink } from 'node:fs
 import { tmpdir } from 'node:os';
 import { basename, extname, isAbsolute, join, resolve } from 'node:path';
 import { detectedImageMediaType } from '../image-prompt.mjs';
+import { activeSessionTurn } from '../session-log.mjs';
 
 export const OUTBOUND_ARTIFACT_TOOL = 'dsh_im_return_file';
 const HOST_PRESENT_TOOL = 'present';
@@ -11,22 +12,32 @@ const HOST_PRESENT_TOOL = 'present';
 const ARTIFACT_KIND = 'dsh-im-outbound-artifact';
 const ARTIFACT_READ_CHUNK_BYTES = 64 * 1024;
 const MIME_BY_EXTENSION = new Map([
+  ['.aac', 'audio/aac'],
+  ['.amr', 'audio/amr'],
   ['.csv', 'text/csv'],
   ['.doc', 'application/msword'],
   ['.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+  ['.flac', 'audio/flac'],
   ['.gif', 'image/gif'],
   ['.html', 'text/html'],
   ['.jpeg', 'image/jpeg'],
   ['.jpg', 'image/jpeg'],
   ['.json', 'application/json'],
+  ['.m4a', 'audio/mp4'],
   ['.m4v', 'video/x-m4v'],
   ['.md', 'text/markdown'],
   ['.mov', 'video/quicktime'],
+  ['.mp3', 'audio/mpeg'],
   ['.mp4', 'video/mp4'],
+  ['.ogg', 'audio/ogg'],
+  ['.opus', 'audio/ogg'],
   ['.pdf', 'application/pdf'],
   ['.png', 'image/png'],
   ['.rar', 'application/vnd.rar'],
+  ['.silk', 'audio/silk'],
+  ['.slk', 'audio/silk'],
   ['.txt', 'text/plain'],
+  ['.wav', 'audio/wav'],
   ['.webp', 'image/webp'],
   ['.xls', 'application/vnd.ms-excel'],
   ['.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
@@ -63,22 +74,6 @@ function artifactError(code, message, cause) {
   const error = new Error(message, cause === undefined ? undefined : { cause });
   error.code = code;
   return error;
-}
-
-function currentTurn(agent) {
-  const events = typeof agent?.session?.snapshotEvents === 'function'
-    ? agent.session.snapshotEvents()
-    : agent?.session?.events;
-  if (!Array.isArray(events)) return null;
-  let turn = null;
-  for (const event of events) {
-    if (event?.type === 'turn/start') {
-      turn = Number.isInteger(event.data?.turn) ? event.data.turn : null;
-    } else if (event?.type === 'turn/end' && event.data?.turn === turn) {
-      turn = null;
-    }
-  }
-  return Number.isInteger(turn) && turn >= 0 ? turn : null;
 }
 
 function sessionIdOf(session) {
@@ -541,7 +536,7 @@ export class OutboundArtifactRegistry {
     const sessionId = sessionIdOf(session);
     return this.#openTurns.has(sessionId)
       ? this.#openTurns.get(sessionId)
-      : currentTurn({ session });
+      : activeSessionTurn(session);
   }
 
   #consumerForTurn(sessionId, turn) {

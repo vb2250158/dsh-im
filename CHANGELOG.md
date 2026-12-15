@@ -1,5 +1,10 @@
 # Changelog / 更新日志
 
+## 5.14.1-fork.1 (2026-12-16)
+
+- 合入上游 5.14.1 和后续的 QQ 提问与审批、Slack 白名单、Discord 回复顺序、飞书卡片和 DS Bot 授权请求修复。保留 Cordis 根上下文解析和 Windows 测试适配。
+- Merges 5.14.1 and follow-up fixes for QQ questions and approvals, Slack allowlists, Discord reply order, Feishu cards and DS Bot access requests. Retains the Cordis root resolver and Windows test fixtures.
+
 ## 5.11.0-fork.3 (2026-12-04)
 
 - 飞书目标续跑按消息事件和轮次交接卡片。上一轮仍在投递时保留下一轮的过程与结果，等待期间改绑会话时跳过旧卡片。
@@ -22,6 +27,27 @@
 This file records the notable changes in each dsh-im release. Its format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and its versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+### Added / 新增
+
+- Slack 的机器人/应用消息白名单新增「免 @ 白名单」：命中频道与发送者白名单的机器人消息，只有发送者同时列入免 @ 白名单时才不需要 @ 本机器人即可触发；该列表必须是机器人/应用白名单的子集，留空保持原有必须 @ 的行为。
+  Slack's bot/app message whitelist gains an explicit no-mention list: an admitted bot message triggers without a mention only when its sender is also listed there. The list must be a subset of the bot/app whitelist, and an empty list keeps the original mention requirement.
+
+### Fixed / 修复
+
+- 飞书私聊表单将密钥保存到 DSH 时，仅允许发起请求的 Bot 使用，保存成功后会正确更新原卡片。已有密钥的授权请求会提示前往 DSH 确认。会话切换后，旧会话的密钥请求不会发到新会话。（#716）
+  Feishu private forms now save vault secrets for the requesting Bot only and show a successful save on the original card. Requests to use existing secrets direct you to DSH for approval. Pending secret requests stay in their original session. (#716)
+- QQ 私聊可用文字回答已同步的桌面端或自动续跑提问。无法同步时，机器人会提示到桌面端回答，避免把答案排成新任务。等待回答时，`/status`、`/help`、`/compact` 和 `/new` 会立即反馈执行结果或忙碌状态。（#718）
+  QQ private chats accept text answers to synced desktop and automatic goal questions. If the question is unavailable in QQ, the bot directs you to the desktop instead of queuing your answer as a new task. While a question is pending, `/status`, `/help`, `/compact` and `/new` respond immediately with a result or a busy notice.
+
+## [5.14.1] - 2026-12-15
+
+### Fixed / 修复
+
+- Discord 在提问或审批结束后会在交互消息下方显示后续进度和完整回答。长回答的首段和续段按顺序显示，普通对话仍在原消息中更新。（#682、#638）
+  Discord now shows progress and the complete reply below the last question or approval. Long replies appear in order from the first chunk onward. Other conversations still update the original message in place.
+- Discord 分段发送长回答时，若后续消息发送失败，已送达的内容不会重复发送。
+  If a later part of a Discord reply fails to send, the bot no longer repeats the parts already delivered.
 
 ## [5.14.0] - 2026-12-13
 
@@ -2413,7 +2439,8 @@ Thanks to [@Dong09](https://github.com/Dong09) for the Matrix conversation-conte
 - 改进 npm 发布包结构，保留 CLI 入口并避免安装脚本拦截。
   Improved npm package contents to preserve the CLI entry point and avoid install-script blocking.
 
-[Unreleased]: https://github.com/xmanrui/dsh-im/compare/v5.14.0...HEAD
+[Unreleased]: https://github.com/xmanrui/dsh-im/compare/v5.14.1...HEAD
+[5.14.1]: https://github.com/xmanrui/dsh-im/compare/v5.14.0...v5.14.1
 [5.14.0]: https://github.com/xmanrui/dsh-im/compare/v5.13.1...v5.14.0
 [5.13.1]: https://github.com/xmanrui/dsh-im/compare/v5.13.0...v5.13.1
 [5.13.0]: https://github.com/xmanrui/dsh-im/compare/v5.12.0...v5.13.0

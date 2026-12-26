@@ -474,7 +474,9 @@ export function UpdatePanel({ rpcCall, clientVersion, onStatus }) {
           h('p', { className: 'dim-updateManualHint' }, 'dsh-im 4.39.0 仅支持 DSH 0.2.0-rc.2。'),
           h('p', { className: 'dim-updateManualHint' }, 'dsh-im 5.0.0 仅支持 DSH 0.2.1-rc.2。'),
           h('p', { className: 'dim-updateManualHint' },
-            localizeTemplate('此版本需要 DSH {version}。', { version: manifest.engines.dsh }))),
+            localizeTemplate('支持的 DSH 版本：{versions}。', {
+              versions: Object.keys(manifest.dsh.compatibility.dshReleases).join(', '),
+            }))),
         h(ManualUpdateCommand, {
           key: manualCommand ?? 'unavailable', command: manualCommand,
           disabled: busyAction || activeJob || uncertainInstall,

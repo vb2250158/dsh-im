@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import test from 'node:test';
+import satisfies from 'semver/functions/satisfies.js';
 
 const root = resolve(import.meta.dirname, '..');
 const manifest = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'));
@@ -27,22 +28,30 @@ test('client inject list names the DSH Web rows this plugin uses', () => {
   assert.equal(manifest.dsh.client.platform, 'web');
 });
 
-test('the compatibility list matches the exact DSH requirement', () => {
+test('only the declared DSH releases satisfy the host requirement', () => {
   const { compatibility } = manifest.dsh;
-  assert.match(manifest.engines.dsh, /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u);
   assert.equal(compatibility.dsh, manifest.engines.dsh);
-  assert.deepEqual(compatibility.dshReleases, { [compatibility.dsh]: 'compatible' });
+  assert.deepEqual(compatibility.dshReleases, {
+    '0.4.0-alpha.2': 'compatible',
+    '0.4.0-rc.1': 'compatible',
+  });
+  for (const release of Object.keys(compatibility.dshReleases)) {
+    assert.ok(satisfies(release, manifest.engines.dsh), release);
+  }
+  for (const release of ['0.4.0-alpha.1', '0.4.0-alpha.3', '0.4.0-rc.2', '0.4.0']) {
+    assert.ok(!satisfies(release, manifest.engines.dsh), release);
+  }
   assert.deepEqual(compatibility.profiles, ['web']);
 });
 
 test('the update panel documents the current compatibility baseline', async () => {
   const panel = await readFile(resolve(root, 'plugin-src/client/update-panel.js'), 'utf8');
-  assert.match(panel, /localizeTemplate\('此版本需要 DSH \{version\}。', \{ version: manifest\.engines\.dsh \}\)/u);
+  assert.match(panel, /versions: Object\.keys\(manifest\.dsh\.compatibility\.dshReleases\)/u);
   for (const file of ['plugin-src/client/i18n.js', 'plugin-src/client/i18n-ru.js']) {
     const source = await readFile(resolve(root, file), 'utf8');
     assert.match(
       source,
-      /'此版本需要 DSH \{version\}。': '[^']*\{version\}[^']*'/u,
+      /'支持的 DSH 版本：\{versions\}。': '[^']*\{versions\}[^']*'/u,
       `${file} must translate the compatibility hint`,
     );
   }

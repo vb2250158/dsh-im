@@ -1,5 +1,10 @@
 # Changelog / 更新日志
 
+## 5.16.0-fork.2 (2026-12-26)
+
+- 增加 DSH `0.4.0-rc.1` 源码 Web 支持，继续兼容 `0.4.0-alpha.2`。
+- Adds support for source Web on DSH `0.4.0-rc.1` and retains support for `0.4.0-alpha.2`.
+
 ## 5.16.0-fork.1 (2026-12-26)
 
 - 合入 QQ 独占文本收件、原消息回复和已校验的主动投递。当前维护版本绑定 DSH `0.4.0-alpha.2` 源码 Web。

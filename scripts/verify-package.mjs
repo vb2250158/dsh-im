@@ -130,11 +130,14 @@ if (forbiddenDshLockPaths.length > 0) {
 // load order (or advertises a baseline the build was never verified against).
 const compatibility = manifest.dsh?.compatibility ?? {};
 const clientInject = manifest.dsh?.client?.inject ?? [];
-if (typeof compatibility.dsh !== 'string'
-  || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u.test(compatibility.dsh)
-  || compatibility.dsh !== manifest.engines?.dsh
-  || compatibility.dshReleases?.[compatibility.dsh] !== 'compatible') {
-  throw new Error('dsh.compatibility.dsh must match engines.dsh and name a compatible release');
+const compatibleReleases = Object.entries(compatibility.dshReleases ?? {});
+if (compatibleReleases.length === 0
+  || compatibleReleases.some(([version, status]) => (
+    !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u.test(version) || status !== 'compatible'
+  ))
+  || compatibility.dsh !== compatibleReleases.map(([version]) => version).join(' || ')
+  || compatibility.dsh !== manifest.engines?.dsh) {
+  throw new Error('dsh.compatibility.dsh and engines.dsh must list the same exact compatible releases');
 }
 if (clientInject.length === 0 || new Set(clientInject).size !== clientInject.length) {
   throw new Error('dsh.client.inject must list unique DSH client packages');

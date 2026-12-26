@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as React from 'react';
 import TestRenderer from 'react-test-renderer';
+import manifest from '../package.json' with { type: 'json' };
 
 import { en, setImTranslator } from '../plugin-src/client/i18n.js';
 import { UpdatePanel } from '../plugin-src/client/update-panel.js';
@@ -124,6 +125,7 @@ test('update panel reads local status first and requires an explicit npm check a
   assert.equal(renderer.root.findByProps({ role: 'dialog' }).props['aria-modal'], 'true');
   assert.match(textOf(renderer.toJSON()), /发现新版本/);
   assert.match(textOf(renderer.toJSON()), /desktop-test/);
+  assert.ok(textOf(renderer.toJSON()).includes(`此版本需要 DSH ${manifest.engines.dsh}。`));
   assert.match(textOf(renderer.toJSON()), /需手动重启后台.*本功能不会自动重启或主动刷新页面/);
   assert.ok(buttonNamed(renderer, '安装更新'));
   assert.ok(buttonNamed(renderer, '更新至 v3.0.9'));

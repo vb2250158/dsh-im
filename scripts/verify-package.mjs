@@ -132,8 +132,9 @@ const compatibility = manifest.dsh?.compatibility ?? {};
 const clientInject = manifest.dsh?.client?.inject ?? [];
 if (typeof compatibility.dsh !== 'string'
   || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u.test(compatibility.dsh)
+  || compatibility.dsh !== manifest.engines?.dsh
   || compatibility.dshReleases?.[compatibility.dsh] !== 'compatible') {
-  throw new Error('dsh.compatibility.dsh must name a release that dshReleases marks compatible');
+  throw new Error('dsh.compatibility.dsh must match engines.dsh and name a compatible release');
 }
 if (clientInject.length === 0 || new Set(clientInject).size !== clientInject.length) {
   throw new Error('dsh.client.inject must list unique DSH client packages');
@@ -143,13 +144,9 @@ for (const name of clientInject) {
     throw new Error(`dsh.client.inject must name DSH client packages: ${name}`);
   }
 }
-// Neither package is a Web client row on DSH 0.2.2-rc.5: the runtime package
-// stopped publishing after 0.1.1-rc.2 and ui-slots is the registry core without
-// a client entry. Injecting them waits for rows that never arrive.
-for (const retired of ['@deepseek-ai/dsh-client-runtime', '@deepseek-ai/dsh-client-ui-slots']) {
-  if (clientInject.includes(retired)) {
-    throw new Error(`${retired} is not a loadable DSH 0.2.2-rc.5 client row`);
-  }
+if (!clientInject.includes('@deepseek-ai/dsh-client-ui-slots')
+  || clientInject.includes('@deepseek-ai/dsh-client-runtime')) {
+  throw new Error('the maintained DSH Web profile supplies the ui-slots row');
 }
 
 if (!/\bid\s*:\s*["']@xmanrui\/dsh-im["']/u.test(client)) {

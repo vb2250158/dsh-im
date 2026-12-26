@@ -407,9 +407,9 @@ Web 与机器人可同时处理同一审批，先提交的「批准一次」或�
 
 ## 本地开发
 
-最新版 dsh-im 跟随最新版 DSH，本次支持基线为 DSH `0.2.2-rc.5`（Session 格式 v4）。后续功能和修复不再增加旧版 DSH 的兼容分支，已有其他兼容逻辑暂时保留；旧宿主请使用对应的历史插件版本。`package.json` 只声明当前实际验证的宿主版本，不承诺未经验证的未来版本。升级插件后重启 Host 并刷新设置页，使 Host 和客户端使用同一版插件。
+本维护版本绑定 DSH `0.4.0-alpha.2` 源码 Web 和 Session 格式 V4。`package.json` 的 `engines.dsh` 固定当前宿主版本。其他宿主请使用对应的插件版本。升级后重启 Host 并刷新设置页，使 Host 和客户端使用同一版插件。
 
-dsh-im `5.11.0` 也已验证兼容 DSH `0.2.3-alpha.3`，并在 `dsh.compatibility.dshReleases` 中登记。支持基线仍为 `0.2.2-rc.5`。
+历史版本 dsh-im `5.11.0` 曾在 DSH `0.2.3-alpha.3` 中验证。
 
 ```sh
 npm install

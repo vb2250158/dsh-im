@@ -1,5 +1,10 @@
 # Changelog / 更新日志
 
+## 5.16.0-fork.1 (2026-12-26)
+
+- 合入 QQ 独占文本收件、原消息回复和已校验的主动投递。当前维护版本绑定 DSH `0.4.0-alpha.2` 源码 Web。
+- Adds QQ exclusive text intake, replies to the original message and checked proactive delivery. This maintenance release targets source Web on DSH `0.4.0-alpha.2`.
+
 ## 5.15.0-fork.1 (2026-12-26)
 
 - 合入 IM 5.15.0 和后续的 Telegram 群服务消息、语音及回复恢复，群历史作用域修复和企业微信连接诊断。当前 DSH Host 继续验证 HTTP 主动投递请求的身份。
@@ -33,8 +38,12 @@ This file records the notable changes in each dsh-im release. Its format follows
 
 ## [Unreleased]
 
+## [5.16.0] - 2026-12-26
+
 ### Added / 新增
 
+- 同一 Host 上的插件可以独占接收 QQ 文本消息、沿原消息路由回复，并在校验账号和目标后主动发送。默认仍由机器人独立处理。开启独占收件后，旧版插件将拒绝加载该 QQ 配置文件。（#738）
+  Plugins on the same Host can opt into exclusive QQ text intake, reply on the original message route and send to verified targets. Standalone handling remains the default. Older plugins reject the QQ configuration file while exclusive intake is enabled. (#738)
 - Telegram 可按群开启「响应群服务消息」，默认关闭。开启后，入群、置顶和话题变更等事件无需 @ 即可触发回复，仍遵守群静默设置和成员名单。（#674）
   Telegram can respond to group service messages when enabled for a group or in the defaults. Joins, pins and topic changes then need no mention. Muted groups and member lists still apply. This option is off by default. (#674)
 - Telegram 可将 `.ogg`、`.oga` 和 `.opus` 文件作为语音消息发送，格式被拒绝时改发文件。（#674）
@@ -2491,7 +2500,8 @@ Thanks to [@Dong09](https://github.com/Dong09) for the Matrix conversation-conte
 - 改进 npm 发布包结构，保留 CLI 入口并避免安装脚本拦截。
   Improved npm package contents to preserve the CLI entry point and avoid install-script blocking.
 
-[Unreleased]: https://github.com/xmanrui/dsh-im/compare/v5.15.0...HEAD
+[Unreleased]: https://github.com/xmanrui/dsh-im/compare/v5.16.0...HEAD
+[5.16.0]: https://github.com/xmanrui/dsh-im/compare/v5.15.0...v5.16.0
 [5.15.0]: https://github.com/xmanrui/dsh-im/compare/v5.14.1...v5.15.0
 [5.14.1]: https://github.com/xmanrui/dsh-im/compare/v5.14.0...v5.14.1
 [5.14.0]: https://github.com/xmanrui/dsh-im/compare/v5.13.1...v5.14.0

@@ -401,9 +401,9 @@ Startup configuration validation failures also include `file`, `field`, and `iss
 
 ## Local development
 
-The latest dsh-im follows the latest DSH, with DSH `0.2.2-rc.5` (Session format V4) as this update's supported baseline. New features and fixes do not add compatibility branches for older DSH versions; existing unrelated compatibility code remains in place. Older hosts should use the corresponding historical plugin release. `package.json` declares only the host versions actually verified for this build, without promising support for untested future releases. After upgrading the plugin, restart the Host and refresh the settings page so both sides use the same plugin build.
+This maintenance release targets DSH `0.4.0-alpha.2` source Web and Session format V4. The `engines.dsh` field in `package.json` pins the host version. For a different host, use the corresponding plugin release. Restart the Host and refresh the settings page after upgrading to load the same plugin version on both sides.
 
-dsh-im `5.11.0` has also been verified with DSH `0.2.3-alpha.3`, now registered in `dsh.compatibility.dshReleases`. The supported baseline remains `0.2.2-rc.5`.
+The historical dsh-im `5.11.0` release was verified on DSH `0.2.3-alpha.3`.
 
 ```sh
 npm install

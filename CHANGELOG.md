@@ -1,5 +1,10 @@
 # Changelog / 更新日志
 
+## 5.15.0-fork.1 (2026-12-26)
+
+- 合入 IM 5.15.0 和后续的 Telegram 群服务消息、语音及回复恢复，群历史作用域修复和企业微信连接诊断。当前 DSH Host 继续验证 HTTP 主动投递请求的身份。
+- Includes IM 5.15.0, Telegram service messages, voice notes and reply recovery, group-history scope fixes, and WeCom connection diagnostics. The maintained DSH Host continues to authenticate proactive HTTP delivery requests.
+
 ## 5.14.1-fork.1 (2026-12-16)
 
 - 合入上游 5.14.1 和后续的 QQ 提问与审批、Slack 白名单、Discord 回复顺序、飞书卡片和 DS Bot 授权请求修复。保留 Cordis 根上下文解析和 Windows 测试适配。
@@ -30,15 +35,62 @@ This file records the notable changes in each dsh-im release. Its format follows
 
 ### Added / 新增
 
-- Slack 的机器人/应用消息白名单新增「免 @ 白名单」：命中频道与发送者白名单的机器人消息，只有发送者同时列入免 @ 白名单时才不需要 @ 本机器人即可触发；该列表必须是机器人/应用白名单的子集，留空保持原有必须 @ 的行为。
-  Slack's bot/app message whitelist gains an explicit no-mention list: an admitted bot message triggers without a mention only when its sender is also listed there. The list must be a subset of the bot/app whitelist, and an empty list keeps the original mention requirement.
+- Telegram 可按群开启「响应群服务消息」，默认关闭。开启后，入群、置顶和话题变更等事件无需 @ 即可触发回复，仍遵守群静默设置和成员名单。（#674）
+  Telegram can respond to group service messages when enabled for a group or in the defaults. Joins, pins and topic changes then need no mention. Muted groups and member lists still apply. This option is off by default. (#674)
+- Telegram 可将 `.ogg`、`.oga` 和 `.opus` 文件作为语音消息发送，格式被拒绝时改发文件。（#674）
+  Telegram sends `.ogg`, `.oga` and `.opus` files as voice notes and falls back to a file if the format is rejected. (#674)
+- Telegram 回复发送失败或结果未确认时，原发起人可以重新发送回复或删除通知。机器人在内存中保留最近 20 条通知的回复，重启后这些通知失效。（#724）
+  When Telegram delivery fails or remains unconfirmed, the original sender can retry the reply or delete the notice. The bot keeps the last 20 replies for retry in memory until restart. (#724)
+- Telegram 可在进度消息和思考过程上显示「检查」按钮，默认关闭。原发起人可以在回合结束后查看对应的最终回答。每个机器人只保存最近 256 条进度消息的关联信息，重启后仍可检查。（#724）
+  Telegram can show a Check button on progress and thinking messages. It is off by default. The original sender can retrieve the answer after the turn finishes. Each bot remembers the last 256 frame bindings across restarts. (#724)
 
 ### Fixed / 修复
 
+- 同一轮中通过返回文件工具和 `present` 同时提交的同名同内容文件只发送一次。（#674）
+  Files with the same name and content submitted through both the return-file tool and `present` in a single turn are delivered once. (#674)
+- 修复 DSH 切换 PTC 模式、压缩会话或 Memos Cloud 召回记忆后，当前群聊请求无法继续查询群记录和文件的问题。（#726）
+  Group requests retain access to their own history and files across DSH PTC mode changes, compaction checkpoints and Memos Cloud recall. (#726)
+- 企业微信机器人会遵循 DSH 进程已启用的 Node.js 环境代理和直连例外。首次握手卡住时可在启动时限内重试，连接失败时能区分握手与订阅认证，并保留可用的错误码。（#749）
+  WeCom bots now respect the Host's Node.js environment proxy and bypass settings. A stalled handshake can retry during startup. Diagnostics distinguish handshake failures from subscription errors and retain available status codes. (#749)
+
+## [5.15.0] - 2026-12-26
+
+### Added / 新增
+
+- QQ 审批卡片显示工具、调用参数和原因，可点击「同意」或「拒绝」。卡片过长或发送失败时改用完整的文字审批。旧按钮不会处理新请求。（#711）
+  QQ approval cards show the tool, arguments and reason with Approve and Reject buttons. Oversized or rejected cards fall back to the full text prompt. Buttons apply only to their original request.
+- DS Bot 会向已绑定的聊天通知待填写的密钥请求和新视图。飞书私聊可直接在卡片中填写并提交新密钥。（#716）
+  DS Bot notifies linked chats about pending secret requests and new views. In a Feishu private chat, you can submit a new secret directly in the card.
+- Slack 新增「免 @ 白名单」。已获准在指定频道发言的机器人或应用，只有同时列入此名单才能免 @ 触发。默认仍需 @，保存时会校验名单。（#717）
+  Slack bots and apps allowed in a channel can trigger replies without a mention if they are also on the new no-mention list. The list is checked on save and defaults to empty.
+- Slack 群聊会将消息事件中的发言人名称提供给模型，方便区分发言人。历史记录和权限判断保持不变。（#729）
+  Slack group prompts include speaker names when available in the incoming event. History and access checks are unchanged.
+
+### Fixed / 修复
+
+- 飞书可以读取富文本消息及引用中附带的文件。开启发送者名称字段后，群聊和私聊的增强上下文会尽量补全姓名。（#723、#734、#752）
+  Feishu preserves files embedded in rich posts and quoted posts. With sender names enabled, group and private chats look up missing names for the model when available.
+- AgentMail 的邮件回复会回到原会话，回复审批邮件时也能匹配待处理的请求。（#756、#757）
+  AgentMail replies now stay in the original session so email approval replies can reach the pending request.
+- iMessage 发起的任务等待审批时，仍能及时读取「批准」和「拒绝」，同一聊天的普通消息继续按顺序处理。（#740）
+  iMessage now reads approval decisions while the originating turn is waiting, keeping ordinary messages in the same chat in order. (#740)
+- 飞书机器人连续两分钟卡在连接或重连状态时会自动重启连接并记录诊断信息，恢复失败时逐步延长重试间隔。（#745）
+  Feishu now restarts and logs connections stuck connecting or reconnecting for two minutes, with backoff after failed recovery attempts. (#745)
+- 微信等渠道在已有回合中插话或遇到较长的历史记录时，能继续跟踪本次请求的回答，避免任务已结束但后续消息仍在排队。（#725）
+  IM replies now follow the matching prompt across history pages and turns already in progress, so a completed task no longer holds up later messages. (#725)
+- DSH 0.3.0-rc.4 移除 `session/page` 后，部分入站消息无法提交。插件现改用 `session/events` 读取会话历史。（#731、#743）
+  Session history now uses `session/events`, restoring inbound messages after DSH 0.3.0-rc.4 removed the deprecated `session/page` alias. (#731, #743)
 - 飞书私聊表单将密钥保存到 DSH 时，仅允许发起请求的 Bot 使用，保存成功后会正确更新原卡片。已有密钥的授权请求会提示前往 DSH 确认。会话切换后，旧会话的密钥请求不会发到新会话。（#716）
   Feishu private forms now save vault secrets for the requesting Bot only and show a successful save on the original card. Requests to use existing secrets direct you to DSH for approval. Pending secret requests stay in their original session. (#716)
 - QQ 私聊可用文字回答已同步的桌面端或自动续跑提问。无法同步时，机器人会提示到桌面端回答，避免把答案排成新任务。等待回答时，`/status`、`/help`、`/compact` 和 `/new` 会立即反馈执行结果或忙碌状态。（#718）
   QQ private chats accept text answers to synced desktop and automatic goal questions. If the question is unavailable in QQ, the bot directs you to the desktop instead of queuing your answer as a new task. While a question is pending, `/status`, `/help`, `/compact` and `/new` respond immediately with a result or a busy notice.
+- Discord 子区改名、置顶、成员加入等系统消息不再被当作用户发言提交给会话。（#535）
+  Discord system notices, such as thread renames, pins, and member joins, are no longer submitted to the session as user messages. (#535)
+
+### Security / 安全
+
+- 将构建使用的 `semver` 更新至 7.8.6，依赖锁中的 Axios 更新至 1.23.0、mailparser 更新至 3.15.13。请同步更新已有安装的依赖锁，以获取运行时依赖的修复。
+  Updated the bundled `semver` to 7.8.6 and the lockfile to Axios 1.23.0 and mailparser 3.15.13. Refresh existing application lockfiles to pick up the runtime dependency fixes.
 
 ## [5.14.1] - 2026-12-15
 
@@ -2439,7 +2491,8 @@ Thanks to [@Dong09](https://github.com/Dong09) for the Matrix conversation-conte
 - 改进 npm 发布包结构，保留 CLI 入口并避免安装脚本拦截。
   Improved npm package contents to preserve the CLI entry point and avoid install-script blocking.
 
-[Unreleased]: https://github.com/xmanrui/dsh-im/compare/v5.14.1...HEAD
+[Unreleased]: https://github.com/xmanrui/dsh-im/compare/v5.15.0...HEAD
+[5.15.0]: https://github.com/xmanrui/dsh-im/compare/v5.14.1...v5.15.0
 [5.14.1]: https://github.com/xmanrui/dsh-im/compare/v5.14.0...v5.14.1
 [5.14.0]: https://github.com/xmanrui/dsh-im/compare/v5.13.1...v5.14.0
 [5.13.1]: https://github.com/xmanrui/dsh-im/compare/v5.13.0...v5.13.1
@@ -2562,4 +2615,3 @@ Thanks to [@Dong09](https://github.com/Dong09) for the Matrix conversation-conte
 [0.13.0]: https://github.com/xmanrui/dsh-im/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/xmanrui/dsh-im/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/xmanrui/dsh-im/releases/tag/v0.11.0
-

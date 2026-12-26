@@ -402,7 +402,7 @@ test('modern adapter maps the narrow legacy API without changing HarnessClient',
         };
       }
       if (endpoint === 'session/modelCatalog') return catalog;
-      if (endpoint === 'session/page') {
+      if (endpoint === 'session/events') {
         pageCalls += 1;
         return {
           records: [{
@@ -530,7 +530,7 @@ test('queue and steer omit an unresolved time zone at the in-process gateway bou
   const { ctx } = fakeContext({
     async invoke({ namespace, method, args }) {
       assert.equal(namespace, 'session');
-      if (method === 'page') {
+      if (method === 'events') {
         return { records: events.map(event => ({ type: 'event', event })), hasMore: false };
       }
       assert.equal(method, 'prompt');
@@ -700,7 +700,7 @@ test('modern adapter exposes DSH v2 live assistant chunks through legacy history
   ];
   const gateway = {
     async invoke(request) {
-      if (`${request.namespace}/${request.method}` !== 'session/page') {
+      if (`${request.namespace}/${request.method}` !== 'session/events') {
         throw new Error('unexpected invoke');
       }
       return { records, hasMore: false };
@@ -796,7 +796,7 @@ forEachSessionApi('an approval', async (sessionApi) => {
   const gateway = {
     async invoke(request) {
       const endpoint = `${request.namespace}/${request.method}`;
-      if (endpoint === 'session/page') {
+      if (endpoint === 'session/events') {
         return { records: events.map(eventRecord), hasMore: false };
       }
       if (endpoint === 'session/prompt') {
@@ -901,7 +901,7 @@ forEachSessionApi('structured questions', async (sessionApi) => {
   const gateway = {
     async invoke(request) {
       const endpoint = `${request.namespace}/${request.method}`;
-      if (endpoint === 'session/page') {
+      if (endpoint === 'session/events') {
         return { records: events.map(eventRecord), hasMore: false };
       }
       if (endpoint === 'session/prompt') {
@@ -1026,7 +1026,7 @@ forEachSessionApi('concurrent questions', async (sessionApi) => {
   const gateway = {
     async invoke(request) {
       const endpoint = `${request.namespace}/${request.method}`;
-      if (endpoint === 'session/page') {
+      if (endpoint === 'session/events') {
         return { records: events.map(eventRecord), hasMore: false };
       }
       if (endpoint === 'session/prompt') {
@@ -1112,7 +1112,7 @@ forEachSessionApi('questions answered on IM', async (sessionApi) => {
   const gateway = {
     async invoke(request) {
       const endpoint = `${request.namespace}/${request.method}`;
-      if (endpoint === 'session/page') {
+      if (endpoint === 'session/events') {
         return { records: events.map(eventRecord), hasMore: false };
       }
       if (endpoint === 'session/prompt') {
@@ -1233,7 +1233,7 @@ forEachSessionApi('questions answered by the host', async (sessionApi) => {
   const gateway = {
     async invoke(request) {
       const endpoint = `${request.namespace}/${request.method}`;
-      if (endpoint === 'session/page') {
+      if (endpoint === 'session/events') {
         return { records: events.map(eventRecord), hasMore: false };
       }
       if (endpoint === 'session/prompt') {
@@ -1328,7 +1328,7 @@ forEachSessionApi('a question cancelled with its turn', async (sessionApi) => {
   const gateway = {
     async invoke(request) {
       const endpoint = `${request.namespace}/${request.method}`;
-      if (endpoint === 'session/page') {
+      if (endpoint === 'session/events') {
         return { records: events.map(eventRecord), hasMore: false };
       }
       if (endpoint === 'session/prompt') {
@@ -1525,7 +1525,7 @@ forEachSessionApi('a competitive approval', async (sessionApi) => {
   const gateway = {
     async invoke(request) {
       const endpoint = `${request.namespace}/${request.method}`;
-      if (endpoint === 'session/page') {
+      if (endpoint === 'session/events') {
         return { records: events.map(eventRecord), hasMore: false };
       }
       if (endpoint === 'session/prompt') {

@@ -164,11 +164,12 @@ Native ID strings must be nonempty and have no leading or trailing whitespace. A
 
 ## Send through HTTP POST
 
-An ordinary external application can call the Host's proactive-delivery endpoint directly:
+An external application can call proactive delivery with a valid Web session from the current Host. Set `DSH_WEB_COOKIE_JAR` to the cookie jar obtained when authenticating to that Host.
 
 ```bash
 curl --request POST \
   http://127.0.0.1:3080/api/dsh-im/delivery/messages \
+  --cookie "$DSH_WEB_COOKIE_JAR" \
   --header 'Content-Type: application/json' \
   --data '{
     "botId": "bot_9577c8572d454122a4ef7fb4d8420a91",
@@ -187,7 +188,7 @@ The body accepts the required `botId`, `targetId`, and `text` fields, plus optio
 
 The fixed endpoint is `POST /api/dsh-im/delivery/messages`. It reuses the current DSH Host WebServer and does not open another port. Port `3080` is the default for the Web profile; use the address printed by the running Host when it differs.
 
-The HTTP endpoint currently has no authentication and does not provide CORS. Use it only on the local machine or a trusted network; never expose it directly to the public internet.
+The maintained build uses the Host's authentication policy. The endpoint does not provide CORS.
 
 ## Update a Feishu card from the same Host
 

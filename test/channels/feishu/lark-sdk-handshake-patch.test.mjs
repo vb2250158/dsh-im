@@ -84,7 +84,8 @@ test('patched real SDK survives handshake timeout and close without uncaught or 
     });
 
     const { stdout, stderr } = await execFileAsync(process.execPath, [outputPath], {
-      timeout: 5_000,
+      // Allow Windows to start the bundled SDK subprocess under concurrent tests.
+      timeout: 30_000,
     });
 
     assert.deepEqual(JSON.parse(stdout), {

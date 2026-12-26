@@ -164,11 +164,12 @@ QQ 私聊发起的任务可以直接用文字回答 `ask_user_question`，无需
 
 ## 通过 HTTP POST 发送
 
-普通外部应用可以直接调用 Host 的主动投递接口：
+外部应用可使用当前 Host 的有效 Web 登录会话调用主动投递接口。将登录后取得的 cookie jar 路径设为 `DSH_WEB_COOKIE_JAR`。
 
 ```bash
 curl --request POST \
   http://127.0.0.1:3080/api/dsh-im/delivery/messages \
+  --cookie "$DSH_WEB_COOKIE_JAR" \
   --header 'Content-Type: application/json' \
   --data '{
     "botId": "bot_9577c8572d454122a4ef7fb4d8420a91",
@@ -187,7 +188,7 @@ curl --request POST \
 
 接口路径固定为 `POST /api/dsh-im/delivery/messages`，复用当前 DSH Host 的 WebServer，不会另开端口。示例中的 `3080` 是 Web profile 的默认端口；实际地址以 Host 启动时显示的地址为准。
 
-当前 HTTP 接口不包含鉴权，也不提供 CORS。只应在本机或可信网络中使用，不要直接暴露到公网。
+当前维护版本沿用 Host 的身份验证。HTTP 接口不提供 CORS。
 
 ## 在同一 Host 中更新飞书卡片
 

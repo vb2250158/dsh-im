@@ -1,5 +1,12 @@
 # Changelog / 更新日志
 
+## 5.16.0-fork.3 (2026-12-27)
+
+- QQ 提问投递失败时可重试，Web 仍能作答。诊断使用摘要关联交互、会话和投递记录。
+- QQ can retry question delivery while Web remains able to answer. Diagnostics correlate interactions, sessions and receipts using fingerprints.
+- 企业微信 WebSocket 握手后等待订阅认证的时间有上限。认证无响应时按 SDK 原有规则重连。
+- WeCom limits the wait for subscription authentication after the WebSocket opens. If authentication does not respond, the SDK applies its existing reconnect policy.
+
 ## 5.16.0-fork.2 (2026-12-26)
 
 - 增加 DSH `0.4.0-rc.1` 源码 Web 支持，继续兼容 `0.4.0-alpha.2`。
@@ -42,6 +49,11 @@
 This file records the notable changes in each dsh-im release. Its format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and its versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+### Fixed / 修复
+
+- 企业微信 WebSocket 握手成功后，如果订阅认证一直没有回包，机器人会按原有规则重试。认证完成前断线时，诊断会标明断线阶段和原因。（#749）
+  WeCom bots retry when the WebSocket opens but the subscription receives no response. Diagnostics identify a connection that closes before authentication finishes. (#749)
 
 ## [5.16.0] - 2026-12-26
 

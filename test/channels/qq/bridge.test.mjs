@@ -2468,6 +2468,21 @@ test('#755 a Web resolution during backoff stops the QQ retry', async t => {
   assert.deepEqual(f.answers, []);
 });
 
+test('#755 QQ skips a retry when Web answered during a disconnect without a resolution event', async t => {
+  const f = await questionDelivery(t, () => { throw new ApiError('busy', 429, '/messages'); });
+  let pending = true;
+  f.frame.isPending = () => pending;
+  await f.present();
+  await f.tick();
+  assert.equal(f.sent.length, 1);
+  pending = false;
+  await f.tick(2_000);
+  await f.tick(4_000);
+  assert.equal(f.sent.length, 1);
+  assert.equal(f.bridge.status.lastError, null);
+  assert.deepEqual(f.answers, []);
+});
+
 test('#755 exhausted QQ retries keep the question for a fresh reply without treating it as an answer', async t => {
   const f = await questionDelivery(t, attempt => {
     if (attempt <= 3) throw new ApiError('busy', 502, '/messages');

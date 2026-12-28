@@ -1,5 +1,10 @@
 # Changelog / 更新日志
 
+## 5.16.1-fork.2 (2026-12-29)
+
+- QQ 发起的任务在交互流重连后补发遗漏的待答问题。已在 Web 作答的问题会移除，正在发送的同一问题沿用原投递。重连日志用摘要关联会话和交互。
+- QQ recovers missed questions on reconnect, clears questions answered on Web and reuses in-flight deliveries. Reconnect logs use fingerprints for session and interaction IDs.
+
 ## 5.16.1-fork.1 (2026-12-27)
 
 - 同步 dsh-im 5.16.1 的发布版本和说明。QQ 提问重试和企业微信订阅重连已随 `5.16.0-fork.3` 交付。
@@ -54,6 +59,11 @@
 This file records the notable changes in each dsh-im release. Its format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and its versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+### Fixed / 修复
+
+- QQ 发起的会话在交互流断开期间收到新提问，重连后会补发仍待回答的问题。网页端已答的旧题不会再挡住下一题。（#755）
+  QQ now receives pending questions raised while the interaction stream was disconnected. Questions answered on the Web during the outage no longer block the next question. (#755)
 
 ## [5.16.1] - 2026-12-27
 

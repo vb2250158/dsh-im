@@ -1,4 +1,3 @@
-import { hash } from 'node:crypto';
 import timers from 'node:timers/promises';
 import { captureGroupHistory } from '../shared/group-history.mjs';
 import { SESSION_NAV_HELP_LINES } from '../shared/command-catalog.mjs';
@@ -20,6 +19,7 @@ import { appendFailureLog } from '../shared/failure-log-file.mjs';
 import {
   harnessAnswerForQuestion,
   harnessQuestionText,
+  questionLogId,
   trackSyncedQuestion,
   validHarnessQuestion,
 } from '../shared/harness-question.mjs';
@@ -101,10 +101,6 @@ function interactionResolvedText() {
 }
 const DEFAULT_FILE_UPLOAD_TIMEOUT_MS = 120_000;
 const QUESTION_RETRY_DELAYS_MS = [2_000, 4_000];
-
-function questionLogId(value) {
-  return typeof value === 'string' && value ? hash('sha256', value).slice(0, 12) : undefined;
-}
 
 /**
  * Minimum gap between progress notices on one conversation. The turn's own
@@ -2070,6 +2066,8 @@ export class QqHarnessBridge {
     });
     for (let attempt = 1; attempt <= QUESTION_RETRY_DELAYS_MS.length + 1; attempt++) {
       if (signal.aborted || this.#signal?.aborted || (pending.sync && !await pending.sync.valid())) return;
+      // Web may have answered while the frame was buffered or QQ was offline.
+      if (pending.interaction.isPending?.() === false) return this.#handleInteractionResolved(pending);
       const context = { interactionHash: questionLogId(interactionId), question: index + 1, attempt };
       let receipt;
       try {

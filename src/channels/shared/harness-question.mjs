@@ -1,4 +1,10 @@
+import { hash } from 'node:crypto';
 import { t } from './i18n.mjs';
+
+/** Correlate question delivery across the Host and channel without logging raw IDs. */
+export function questionLogId(value) {
+  return typeof value === 'string' && value ? hash('sha256', value).slice(0, 12) : undefined;
+}
 
 function nonEmptyString(value) {
   return typeof value === 'string' && value.trim() ? value.trim() : null;

@@ -1,5 +1,10 @@
 # Changelog / 更新日志
 
+## 5.16.2-fork.3 (2026-12-30)
+
+- 飞书将共享会话中可追溯的回复送回发起话题，保留富文本附件，并修复大文件上传。QQ 私聊分开控制步骤正文和工具通知的发送间隔。微信审批和命令可更新回复额度，Agent Mail 可识别没有尖括号的 Message-ID。
+- Feishu routes replies to the initiating topic in shared sessions, retains rich text attachments and fixes large file uploads. QQ paces step text and tool notices separately. Weixin renews the reply budget for approvals and commands. Agent Mail accepts bare Message-IDs.
+
 ## 5.16.2-fork.2 (2026-12-29)
 
 - 在插件清单和更新面板中将 DSH `0.4.1-alpha.1` 源码 Web 列为受支持的版本。
@@ -69,6 +74,23 @@
 This file records the notable changes in each dsh-im release. Its format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and its versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+### Fixed / 修复
+
+- 飞书上传较大的普通文件和 MP4 时使用保留原文件名的流，避免 multipart 文件字段缺少名称导致上传失败。（#719、#763）
+  Large Feishu files and MP4 uploads use named streams to avoid missing multipart filenames. (#719, #763)
+
+- 微信审批、交互问答和快捷命令及时更新有效回复额度，避免连续审批后提示丢失；重复、缺失和过时的上下文不会重新增加额度。（#772、#774）
+  Weixin renews the reply budget for valid interactive replies and commands, preventing missing approval prompts without crediting repeated, missing or stale contexts. (#772, #774)
+- QQ 私聊开启进度通知后，步骤正文在下一步的工具调用到来时就作为进度发出，不再拖到回合结束与最终答案一起到；步骤正文与工具通知各自独立节流，互不挤占。（#769）
+  QQ private chats with progress notices on now send a step's text as soon as the next step calls a tool, instead of holding it until the turn ends; step text and tool notices pace on independent intervals. (#769)
+
+- 多个聊天共用一个 Session 时，飞书提问和可追溯的后台任务结果只回复发起话题。无法确定唯一收件人时跳过按绑定投递。`/session` 绑定共享会话后会提示历史记录共享及如何用 `/new` 单独开始。（#727）
+  Feishu replies and background results with a known origin stay in the initiating chat or topic. Automatic delivery skips ambiguous Session bindings. The `/session` confirmation explains shared history and how to start separately with `/new`. (#727)
+- 飞书富文本消息及其引用现在会保留附件栏中的文件。正文和附件栏重复出现的同一文件只下载一次，以文件形式添加的图片也会保留。（#777）
+  Feishu rich text messages and quoted replies now retain files from the attachment list, including pictures attached as files. A file also listed inline is downloaded only once. (#777)
+- Agent Mail 现在能识别不带尖括号的 Message-ID，避免漏投邮件和反复读取同一封邮件。发出的回复也使用统一格式，方便后续来信接续原会话。（#773）
+  Agent Mail now accepts Message-IDs without angle brackets, preventing skipped deliveries and repeated downloads. Sent replies use the same ID format so follow-ups can rejoin the original thread. (#773)
 
 ## [5.16.2] - 2026-12-29
 

@@ -145,8 +145,8 @@ function interactionRegistry(scope) {
 }
 
 function pruneImInputOrigins(origins, now = Date.now()) {
-  for (const [rpcId, expiresAt] of origins) {
-    if (expiresAt > now) continue;
+  for (const [rpcId, { expiresAt }] of origins) {
+    if (expiresAt > now) break;
     origins.delete(rpcId);
   }
   while (origins.size > MAX_IM_INPUT_ORIGINS) {
@@ -154,13 +154,26 @@ function pruneImInputOrigins(origins, now = Date.now()) {
   }
 }
 
-function registerImInputOrigin(registry, rpcId) {
+function registerImInputOrigin(registry, rpcId, sessionId, route = null) {
+  const origins = registry.imInputOrigins;
+  origins.delete(rpcId);
+  const origin = { sessionId, route, expiresAt: Date.now() + IM_INPUT_ORIGIN_TTL_MS };
+  origins.set(rpcId, origin);
+  pruneImInputOrigins(origins);
+  return () => origins.get(rpcId) === origin && origins.delete(rpcId);
+}
+
+function lookupImInputOrigin(registry, sessionId, rpcId) {
+  if (typeof rpcId !== 'string' || !rpcId) return null;
   const origins = registry.imInputOrigins;
   pruneImInputOrigins(origins);
-  origins.delete(rpcId);
-  origins.set(rpcId, Date.now() + IM_INPUT_ORIGIN_TTL_MS);
-  pruneImInputOrigins(origins);
-  return () => origins.delete(rpcId);
+  const entry = origins.get(rpcId);
+  return entry && (sessionId === undefined || entry.sessionId === sessionId) ? entry : null;
+}
+
+export function dshImInputOrigin(scope, sessionId, rpcId) {
+  if (!scope || !['object', 'function', 'string'].includes(typeof scope)) return null;
+  return lookupImInputOrigin(interactionRegistry(scope), sessionId, rpcId);
 }
 
 /** Consume a dsh-im prompt id while handling its durable user/message event. */
@@ -182,11 +195,7 @@ export function consumeDshImInputOrigin(scope, rpcId) {
  * `consumeDshImInputOrigin` stays the only way to claim it.
  */
 export function isDshImInputOrigin(scope, rpcId) {
-  if (!scope || !['object', 'function', 'string'].includes(typeof scope)
-    || typeof rpcId !== 'string' || !rpcId) return false;
-  const origins = interactionRegistry(scope).imInputOrigins;
-  pruneImInputOrigins(origins);
-  return origins.has(rpcId);
+  return dshImInputOrigin(scope, undefined, rpcId) !== null;
 }
 
 // A Host RPC may not accept cancellation itself. Bound the caller's wait
@@ -1944,7 +1953,7 @@ export class HarnessClient {
     if (!ownership || ownership.stopRequested) return false;
     if (this.#activeControlOwnership(sessionId, control) !== ownership) return false;
     const inputRpcId = `${this.#rpcIdPrefix}-steer-${randomUUID()}`;
-    const releaseInputOrigin = registerImInputOrigin(this.#interactionRegistry, inputRpcId);
+    const releaseInputOrigin = registerImInputOrigin(this.#interactionRegistry, inputRpcId, sessionId);
     try {
       if (this.#controlExecutor) {
         const accepted = this.#controlExecutor({
@@ -2056,6 +2065,10 @@ export class HarnessClient {
     return `${this.#rpcIdPrefix}-${randomUUID()}`;
   }
 
+  imInputOrigin(sessionId, rpcId) {
+    return lookupImInputOrigin(this.#interactionRegistry, sessionId, rpcId);
+  }
+
   async ask(sessionId, prompt, options = {}) {
     if (typeof options === 'number') options = { timeoutMs: options };
     const diagnostic = { stage: 'prompt.prepare', submissionState: 'not-submitted', sessionId };
@@ -2146,7 +2159,9 @@ export class HarnessClient {
         ? options.promptRpcId
         : `${this.#rpcIdPrefix}-${randomUUID()}`);
     diagnostic.promptRpcId = promptRpcId;
-    const releasePromptInputOrigin = registerImInputOrigin(this.#interactionRegistry, promptRpcId);
+    const releasePromptInputOrigin = registerImInputOrigin(
+      this.#interactionRegistry, promptRpcId, sessionId, options.imReplyRoute,
+    );
     const tracker = new HarnessReplyTracker({
       promptRpcId,
       afterSeq: baselineSeq,
@@ -2518,7 +2533,9 @@ export class HarnessClient {
         throw turnStoppedError();
       }
     } finally {
-      releasePromptInputOrigin();
+      // An accepted prompt can remain queued after our wait times out. The
+      // bounded registry must still identify it when the durable input lands.
+      if (!promptAccepted) releasePromptInputOrigin();
       if (!promptAccepted || (turnFinished && !handedOff)) {
         for (const staged of stagedBatches) {
           try {

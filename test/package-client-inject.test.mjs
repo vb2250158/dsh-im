@@ -34,11 +34,12 @@ test('only the declared DSH releases satisfy the host requirement', () => {
   assert.deepEqual(compatibility.dshReleases, {
     '0.4.0-alpha.2': 'compatible',
     '0.4.0-rc.1': 'compatible',
+    '0.4.1-alpha.1': 'compatible',
   });
   for (const release of Object.keys(compatibility.dshReleases)) {
     assert.ok(satisfies(release, manifest.engines.dsh), release);
   }
-  for (const release of ['0.4.0-alpha.1', '0.4.0-alpha.3', '0.4.0-rc.2', '0.4.0']) {
+  for (const release of ['0.4.0-alpha.1', '0.4.0-alpha.3', '0.4.0-rc.2', '0.4.0', '0.4.1-alpha.2', '0.4.1']) {
     assert.ok(!satisfies(release, manifest.engines.dsh), release);
   }
   assert.deepEqual(compatibility.profiles, ['web']);

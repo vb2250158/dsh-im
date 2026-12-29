@@ -1,5 +1,10 @@
 # Changelog / 更新日志
 
+## 5.16.2-fork.2 (2026-12-29)
+
+- 在插件清单和更新面板中将 DSH `0.4.1-alpha.1` 源码 Web 列为受支持的版本。
+- Adds DSH `0.4.1-alpha.1` source Web to the supported versions in the manifest and update panel.
+
 ## 5.16.2-fork.1 (2026-12-29)
 
 - 同步 dsh-im 5.16.2 的版本和发布说明。QQ 交互流重连后恢复待答问题的修复已随 `5.16.1-fork.2` 合入。

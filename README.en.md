@@ -403,7 +403,7 @@ Startup configuration validation failures also include `file`, `field`, and `iss
 
 ## Local development
 
-This maintenance release targets source Web on DSH `0.4.0-rc.1` and Session format V4. It also supports DSH `0.4.0-alpha.2`. The `engines.dsh` field in `package.json` lists the supported host versions. For a different host, use the corresponding plugin release. Restart the Host and refresh the settings page after upgrading to load the same plugin version on both sides.
+This maintenance release targets source Web on DSH `0.4.1-alpha.1` and Session format V4. It also supports DSH `0.4.0-rc.1` and `0.4.0-alpha.2`. The `engines.dsh` field in `package.json` lists the supported host versions. For a different host, use the corresponding plugin release. Restart the Host and refresh the settings page after upgrading to load the same plugin version on both sides.
 
 The historical dsh-im `5.11.0` release was verified on DSH `0.2.3-alpha.3`.
 

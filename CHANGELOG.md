@@ -1,5 +1,10 @@
 # Changelog / 更新日志
 
+## 5.16.2-fork.1 (2026-12-29)
+
+- 同步 dsh-im 5.16.2 的版本和发布说明。QQ 交互流重连后恢复待答问题的修复已随 `5.16.1-fork.2` 合入。
+- Aligns the version and release notes with dsh-im 5.16.2. QQ question recovery on reconnect shipped in `5.16.1-fork.2`.
+
 ## 5.16.1-fork.2 (2026-12-29)
 
 - QQ 发起的任务在交互流重连后补发遗漏的待答问题。已在 Web 作答的问题会移除，正在发送的同一问题沿用原投递。重连日志用摘要关联会话和交互。
@@ -59,6 +64,8 @@
 This file records the notable changes in each dsh-im release. Its format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and its versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [5.16.2] - 2026-12-29
 
 ### Fixed / 修复
 
@@ -2536,7 +2543,8 @@ Thanks to [@Dong09](https://github.com/Dong09) for the Matrix conversation-conte
 - 改进 npm 发布包结构，保留 CLI 入口并避免安装脚本拦截。
   Improved npm package contents to preserve the CLI entry point and avoid install-script blocking.
 
-[Unreleased]: https://github.com/xmanrui/dsh-im/compare/v5.16.1...HEAD
+[Unreleased]: https://github.com/xmanrui/dsh-im/compare/v5.16.2...HEAD
+[5.16.2]: https://github.com/xmanrui/dsh-im/compare/v5.16.1...v5.16.2
 [5.16.1]: https://github.com/xmanrui/dsh-im/compare/v5.16.0...v5.16.1
 [5.16.0]: https://github.com/xmanrui/dsh-im/compare/v5.15.0...v5.16.0
 [5.15.0]: https://github.com/xmanrui/dsh-im/compare/v5.14.1...v5.15.0
